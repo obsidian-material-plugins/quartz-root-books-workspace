@@ -236,6 +236,11 @@ cache restore so a miss still prepares the full integration host. Before the
 cache, the 22 October 2026 PR run #308 spent about 3 minutes 45 seconds in
 host preparation, including fresh installation/build of 45 plugins.
 
+CI verifies configured clean builds on the GitLab template and compares
+watch output with a fresh build on the pinned Quartz 5.3.1 release. The older
+template refreshes aggregates but can retain retired note HTML. Keep that host
+limitation separate from Root Books' aggregate refresh and release-host parity.
+
 Use Prettier write mode only on changed files. Run the relevant subset while iterating, then the
 complete gate for source, manifest, dependency, or distribution changes:
 
