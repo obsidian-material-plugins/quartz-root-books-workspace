@@ -3,8 +3,7 @@ import { isFullSlug, simplifySlug } from "@quartz-community/utils/path"
 
 import { collectBooks } from "./books"
 import { normalizeRootIndexPanelsOptions } from "./options"
-import { panelValues } from "./panel"
-import { parseCanonicalSlug } from "./slug"
+import { isMarkdownSourcePath, parseCanonicalSlug } from "./slug"
 import { getNavigationSortingService, sortWithNavigationService } from "./sorting"
 
 type PluginFile = QuartzPluginData & Record<string, unknown>
@@ -187,14 +186,15 @@ function isListedPhysical(file: PluginFile): boolean {
 }
 
 function isPhysical(file: PluginFile): boolean {
-  const filePath = ownDataValue(file, "filePath")
-  return typeof filePath === "string" && filePath.length > 0
+  return isMarkdownSourcePath(ownDataValue(file, "filePath"))
 }
 
-function isSyntheticVirtualIndex(file: PluginFile): boolean {
+function isNonMarkdownPageIndex(file: PluginFile): boolean {
   return (
     !isPhysical(file) &&
-    (hasOwnDataProperty(file, "canvasData") || hasOwnDataProperty(file, "basesData"))
+    (Boolean(ownDataValue(file, "filePath")) ||
+      hasOwnDataProperty(file, "canvasData") ||
+      hasOwnDataProperty(file, "basesData"))
   )
 }
 
@@ -250,6 +250,7 @@ function inventoryFile(file: PluginFile): PluginFile | undefined {
 
   const filePath = ownDataValue(file, "filePath")
   const frontmatter = ownDataValue(file, "frontmatter")
+  const panel = ownDataValue(frontmatter, "panel")
   const dates = safeDateRecord(ownDataValue(file, "dates"))
   const topLevelDates = safeDateRecord(file)
   const frontmatterDates = safeDateRecord(frontmatter)
@@ -263,7 +264,7 @@ function inventoryFile(file: PluginFile): PluginFile | undefined {
     ...topLevelDates,
     frontmatter: {
       title: ownDataValue(frontmatter, "title"),
-      panel: panelValues(ownDataValue(frontmatter, "panel")),
+      panel: typeof panel === "string" ? panel : undefined,
       ...frontmatterDates,
     },
   } as PluginFile
@@ -401,7 +402,7 @@ export function buildSidebarNavigationModel(
       parsed.parts.length < 3 ||
       parsed.parts.at(-1) !== "index" ||
       ownDataValue(file, "unlisted") === true ||
-      isSyntheticVirtualIndex(file) ||
+      isNonMarkdownPageIndex(file) ||
       !bookTrees.has(parsed.parts[0]!) ||
       folderDestinations.has(parsed.slug)
     ) {

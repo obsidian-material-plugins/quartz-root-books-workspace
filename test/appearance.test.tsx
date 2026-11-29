@@ -52,7 +52,7 @@ describe.each(layouts)("portable appearance contract (%s)", (layout) => {
       [
         physicalFile("alpha/index", {
           title: "Alpha",
-          panel: { icon: "lucide:terminal", accent: "#1A2B3C" },
+          panel: 'icon: lucide:terminal\naccent: "#1A2B3C"\n',
         }),
         physicalFile("alpha/page"),
         physicalFile("beta/index", { title: "Beta" }),
@@ -68,7 +68,9 @@ describe.each(layouts)("portable appearance contract (%s)", (layout) => {
   })
 
   it("keeps the decorative icon inert and the title as the only link name", () => {
-    const panel = appearancePanel(renderAppearance({ icon: "lucide:library-big" }, { layout }))
+    const panel = appearancePanel(
+      renderAppearance('icon: lucide:library-big\naccent: "theme"\n', { layout }),
+    )
 
     expect(countOccurrences(panel, "<a ")).toBe(1)
     expect(countOccurrences(panel, "</a>")).toBe(1)
@@ -82,12 +84,19 @@ describe.each(layouts)("portable appearance contract (%s)", (layout) => {
 })
 
 describe("portable icon validation", () => {
+  it("does not interpret an old object mapping", () => {
+    const html = renderAppearance({ icon: "lucide:terminal", accent: "#123456" })
+    expect(html).toContain('data-rip-icon="lucide:book-open"')
+    expect(html).not.toContain("--rip-panel-accent: #123456")
+  })
   it("accepts only lucide:<lowercase-kebab-name>", () => {
-    expect(renderAppearance({ icon: " lucide:refresh-cw " })).toContain(
+    expect(renderAppearance('icon: lucide:refresh-cw\naccent: "theme"\n')).toContain(
       'data-rip-icon="lucide:refresh-cw"',
     )
     for (const icon of ["refresh-cw", "lucide:RefreshCw", "lucide:refresh_cw", 17]) {
-      expect(renderAppearance({ icon })).toContain('data-rip-icon="lucide:book-open"')
+      expect(renderAppearance(`icon: ${icon}\naccent: "theme"\n`)).toContain(
+        'data-rip-icon="lucide:book-open"',
+      )
     }
   })
 
@@ -108,7 +117,7 @@ describe("portable icon validation", () => {
 
 describe("direct accent validation", () => {
   it.each(["#a1b2c3", "#A1B2C3"])("accepts the six-digit accent %s", (accent) => {
-    const html = renderAppearance({ accent })
+    const html = renderAppearance(`icon: lucide:book-open\naccent: "${accent}"\n`)
     expect(html).toContain('data-rip-accent="direct"')
     expect(html).toContain("--rip-panel-accent: #a1b2c3")
   })
@@ -135,7 +144,7 @@ describe("direct accent validation", () => {
     "#12345",
     "\u0000#ffffff",
   ])("rejects out-of-contract accent %j", (accent) => {
-    const panel = appearancePanel(renderAppearance({ accent }))
+    const panel = appearancePanel(renderAppearance(`icon: lucide:book-open\naccent: "${accent}"\n`))
     expect(panel).not.toContain("data-rip-accent")
     expect(panel).not.toContain("--rip-panel-accent")
     expect(panel).not.toContain(accent)

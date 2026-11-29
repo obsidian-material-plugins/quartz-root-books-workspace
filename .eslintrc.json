@@ -32,6 +32,10 @@
   },
   "overrides": [
     {
+      "files": ["test/**/*.test.mjs"],
+      "parserOptions": { "project": null }
+    },
+    {
       "files": ["types/**/*.d.ts"],
       "rules": {
         "@typescript-eslint/triple-slash-reference": "off"

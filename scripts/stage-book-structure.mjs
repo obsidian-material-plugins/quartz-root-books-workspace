@@ -1,55 +1,23 @@
 import fs from "node:fs/promises"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { readSettingsNoteConvention } from "./settings-note-convention.mjs"
+import { validSettingsNoteName } from "./settings-note-rules.mjs"
+export { readSettingsNoteConvention }
 
 const MANIFEST = ".obsidian-to-quartz-workspace.json"
 const TOKEN = "{{folder_name}}"
 const OMIT = new Set([".git", ".obsidian", ".quartz", "node_modules"])
-const INVALID_NAME = /[\\/:*?"<>|\x00-\x1f]/
-const RESERVED_NAME = /^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i
-
-function validName(value, tokenAllowed) {
-  if (typeof value !== "string" || !value.endsWith(".md")) return false
-  const name = value.slice(0, -3)
-  const count = name.split(TOKEN).length - 1
-  return Boolean(
-    name &&
-    name !== "." &&
-    name !== ".." &&
-    !INVALID_NAME.test(name) &&
-    !RESERVED_NAME.test(name.replace(TOKEN, "folder")) &&
-    !/[. ]$/.test(name) &&
-    (tokenAllowed ? count <= 1 : count === 0),
-  )
-}
-
-async function manifestFor(source) {
-  let raw
-  try {
-    raw = await fs.readFile(path.join(source, MANIFEST), "utf8")
-  } catch (error) {
-    if (error?.code === "ENOENT")
-      return { contract: "book-structure/v2", globalNote: "index.md", localNotePattern: "index.md" }
-    throw error
-  }
-  const value = JSON.parse(raw)
-  if (
-    value?.contract !== "book-structure/v2" ||
-    !validName(value.globalNote, false) ||
-    !validName(value.localNotePattern, true)
-  ) {
-    throw new Error(`${MANIFEST} has an unsupported or invalid book-structure convention`)
-  }
-  return value
-}
-
-async function inventory(source) {
+const isExerciseSource = (relative) =>
+  relative === "assets/exercises" || relative.startsWith("assets/exercises/")
+async function inventory(source, configDirectory) {
   const files = []
   const folders = []
   async function visit(directory, relative = "") {
     for (const entry of await fs.readdir(directory, { withFileTypes: true })) {
       if (OMIT.has(entry.name) || entry.name === MANIFEST) continue
       const child = relative ? `${relative}/${entry.name}` : entry.name
+      if (child === configDirectory) continue
       const absolute = path.join(directory, entry.name)
       if (entry.isSymbolicLink())
         throw new Error(`Staging does not follow symbolic links: ${child}`)
@@ -84,6 +52,8 @@ function makeRenames(files, folders, convention) {
   for (const folder of folders) {
     const basename = path.posix.basename(folder)
     const local = convention.localNotePattern.replace(TOKEN, basename)
+    if (!validSettingsNoteName(local))
+      throw new Error(`Unsafe settings-note filename in folder: ${folder}`)
     queue(`${folder}/${local}`, `${folder}/index.md`)
   }
   if (collisions.size)
@@ -208,7 +178,11 @@ function linkRewriter(renames, files) {
   }
 }
 
-export async function stageBookStructure(sourceArg, destinationArg) {
+export async function stageBookStructure(
+  sourceArg,
+  destinationArg,
+  settingsNoteConventionPath = ".obsidian/plugin-settings.json",
+) {
   const source = path.resolve(sourceArg)
   const destination = path.resolve(destinationArg)
   if (
@@ -226,12 +200,18 @@ export async function stageBookStructure(sourceArg, destinationArg) {
   ) {
     throw new Error(`Staging directory already exists: ${destination}`)
   }
-  const convention = await manifestFor(source)
-  const { files, folders } = await inventory(source)
-  const renames = makeRenames(files, folders, convention)
-  const rewrite = linkRewriter(renames, files)
+  const convention = await readSettingsNoteConvention(source, settingsNoteConventionPath)
+  const configDirectory = path.posix.dirname(settingsNoteConventionPath)
+  const { files, folders } = await inventory(source, configDirectory)
+  // Exercise Markdown is project source, including index.md and files whose
+  // names resemble settings notes. Copy it unchanged; it is not a note/link
+  // candidate and must not make ordinary vault links ambiguous.
+  const noteFiles = files.filter((file) => !isExerciseSource(file))
+  const noteFolders = folders.filter((folder) => !isExerciseSource(folder))
+  const renames = makeRenames(noteFiles, noteFolders, convention)
+  const rewrite = linkRewriter(renames, noteFiles)
   const markdown = new Map()
-  for (const file of files.filter((name) => name.endsWith(".md"))) {
+  for (const file of noteFiles.filter((name) => name.endsWith(".md"))) {
     const original = await fs.readFile(path.join(source, ...file.split("/")), "utf8")
     markdown.set(file, rewrite(original, file))
   }
@@ -239,7 +219,10 @@ export async function stageBookStructure(sourceArg, destinationArg) {
     await fs.cp(source, destination, {
       recursive: true,
       filter: (entry) =>
-        entry === source || (!OMIT.has(path.basename(entry)) && path.basename(entry) !== MANIFEST),
+        entry === source ||
+        (!OMIT.has(path.basename(entry)) &&
+          path.basename(entry) !== MANIFEST &&
+          path.relative(source, entry).split(path.sep).join("/") !== configDirectory),
     })
     for (const [file, content] of markdown) {
       const target = path.join(destination, ...file.split("/"))
@@ -260,12 +243,14 @@ export async function stageBookStructure(sourceArg, destinationArg) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [source, destination] = process.argv.slice(2)
+  const [source, destination, recordPath] = process.argv.slice(2)
   if (!source || !destination) {
-    console.error("Usage: node scripts/stage-book-structure.mjs <source-vault> <new-staging-dir>")
+    console.error(
+      "Usage: node scripts/stage-book-structure.mjs <source-vault> <new-staging-dir> [config-directory/plugin-settings.json]",
+    )
     process.exitCode = 2
   } else {
-    stageBookStructure(source, destination)
+    stageBookStructure(source, destination, recordPath)
       .then((result) => {
         console.log(JSON.stringify(result))
       })

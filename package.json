@@ -1,6 +1,6 @@
 {
   "name": "@obsidian-material-plugins/quartz-root-books-workspace",
-  "version": "0.14.1",
+  "version": "0.15.0",
   "description": "Quartz 5 multi-book landing page and route-aware sidebar for first-level content directories.",
   "type": "module",
   "license": "MIT",
@@ -11,7 +11,7 @@
     "url": "git+https://github.com/obsidian-material-plugins/quartz-root-books-workspace.git"
   },
   "pluginContracts": {
-    "book-structure": 2,
+    "settings-note-convention": 1,
     "book-appearance": 2,
     "navigation-sorting": 1
   },
@@ -31,6 +31,8 @@
   "files": [
     "dist",
     "scripts/stage-book-structure.mjs",
+    "scripts/settings-note-convention.mjs",
+    "scripts/settings-note-rules.mjs",
     "README.md",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
@@ -123,9 +125,10 @@
     ],
     "category": [
       "pageType",
-      "component"
+      "component",
+      "emitter"
     ],
-    "version": "0.14.1",
+    "version": "0.15.0",
     "quartzVersion": ">=5.0.0",
     "dependencies": [
       "@quartz-community/folder-page"
@@ -142,7 +145,8 @@
       "descriptionFallback": "",
       "defaultIcon": "lucide:book-open",
       "defaultAccent": "theme",
-      "replaceExplorer": true
+      "replaceExplorer": true,
+      "refreshAggregatesOnWatch": true
     },
     "configSchema": {
       "layout": {
@@ -183,6 +187,9 @@
       },
       "replaceExplorer": {
         "type": "boolean"
+      },
+      "refreshAggregatesOnWatch": {
+        "type": "boolean"
       }
     },
     "components": {
@@ -190,7 +197,7 @@
         "name": "RootIndexSidebar",
         "displayName": "Root Books Sidebar",
         "description": "Book switcher and route-scoped left navigation.",
-        "version": "0.14.1",
+        "version": "0.15.0",
         "quartzVersion": ">=5.0.0",
         "author": "VingGit",
         "homepage": "https://github.com/obsidian-material-plugins/quartz-root-books-workspace",

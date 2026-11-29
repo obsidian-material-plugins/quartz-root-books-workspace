@@ -1,6 +1,7 @@
 export { default as RootIndexPanels } from "./components/RootIndexPanels"
 export { default as RootIndexSidebar } from "./components/RootIndexSidebar"
 export { RootIndexPanelsPage } from "./pageType"
+export { RootBooksAggregateRefresh } from "./aggregate-refresh"
 export {
   NAVIGATION_SORTING_SERVICE_SYMBOL,
   getNavigationSortingService,

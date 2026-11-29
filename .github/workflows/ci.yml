@@ -88,9 +88,22 @@ jobs:
         if: github.ref_type != 'tag'
         run: npm run test:integration
 
-      - name: Run watch-mode integration
+      # The GitLab template above still pins an older Quartz whose watcher
+      # leaves deleted note HTML behind. Exercise full parity on the release host.
+      - name: Run watch-mode integration on Quartz 5.3.1
         if: github.ref_type != 'tag'
-        run: npm run test:watch-integration
+        env:
+          QUARTZ_WATCH_REVISION: 5a740b3ae06569c5d67a911fcd58cb1353db8110
+        run: |
+          host="$(mktemp -d "$RUNNER_TEMP/quartz-watch.XXXXXX")"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://codeload.github.com/jackyzha0/quartz/tar.gz/$QUARTZ_WATCH_REVISION" \
+            --output "$host/source.tar.gz"
+          tar -xzf "$host/source.tar.gz" --strip-components=1 -C "$host"
+          npm ci --prefix "$host" --no-audit --no-fund
+          mkdir -p "$host/.quartz/plugins"
+          printf '%s\n' '{"version":1,"plugins":{}}' > "$host/quartz.lock.json"
+          RIP_QUARTZ_ROOT="$host" npm run test:watch-integration
 
       - name: Verify npm pack dry run
         run: npm pack --dry-run
@@ -138,15 +151,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Verify release tag matches package version
+      - name: Verify release tag and package metadata agree
         shell: bash
         run: |
-          package_version="$(node -p "require('./package.json').version")"
-          tag_version="$GITHUB_REF_NAME"
-          if [ "$package_version" != "$tag_version" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $package_version"
-            exit 1
-          fi
+          node --input-type=commonjs <<'NODE'
+          const pkg = require('./package.json');
+          const lock = require('./package-lock.json');
+          const tag = process.env.GITHUB_REF_NAME;
+          if (tag !== pkg.version || pkg.quartz?.version !== pkg.version ||
+              lock.version !== pkg.version || lock.packages?.['']?.version !== pkg.version) {
+            throw new Error('The tag, package, Quartz manifest, and lockfile versions must match exactly');
+          }
+          NODE
 
       - name: Build
         run: npm run build

@@ -40,6 +40,8 @@ try {
     "dist/components/index.js",
     "dist/components/index.d.ts",
     "scripts/stage-book-structure.mjs",
+    "scripts/settings-note-convention.mjs",
+    "scripts/settings-note-rules.mjs",
     "LICENSE",
     "THIRD_PARTY_NOTICES.md",
     "README.md",
@@ -98,6 +100,7 @@ try {
       await import("@obsidian-material-plugins/quartz-root-books-workspace/types")
       const staging = await import("@obsidian-material-plugins/quartz-root-books-workspace/staging")
       if (typeof staging.stageBookStructure !== "function") throw new Error("missing staging adapter")
+      if (typeof staging.readSettingsNoteConvention !== "function") throw new Error("missing staging convention reader")
       if (typeof root.RootIndexPanels !== "function") throw new Error("missing root component")
       if (typeof root.RootIndexPanelsPage !== "function") throw new Error("missing Page Type")
       if (typeof root.RootIndexSidebar !== "function") throw new Error("missing root sidebar")

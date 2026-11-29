@@ -5,13 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [Unreleased]
+## [0.15.0]
+
+- Keep file-backed Canvas and Bases entries in navigation while counting physical
+  Markdown notes in the book overview.
+
+- Preserve exercise Markdown paths and bytes during settings-note staging.
+  Project files no longer cause false settings-note collisions or ambiguous
+  ordinary-note links, and their source links are not rewritten.
+
+- Read only the current configuration-directory filename record. Keep standalone index defaults, reject invalid current records, and leave old root files untouched.
+
+- Refresh unchanged book-dependent pages during incremental builds through the public PageTypeDispatcher API, including root aggregates and sidebar links.
 
 ### Changed
 
-- Read `book-appearance/v2` literal panel blocks while continuing to accept
-  existing v1 panel mappings.
-- Stage `book-structure/v2` global and local settings-note filenames as
+- Read only the current neutral settings-note convention, reject invalid data
+  and external record links, and omit the selected configuration directory from
+  canonical staging. Support custom configuration paths without changing source.
+
+- Read only `book-appearance/v2` literal panel blocks.
+- Stage current global and local settings-note filenames as
   canonical `index.md` build inputs, with collision and link checks that preserve
   relative destinations, aliases, fragments, titles, and fenced code.
 - Cache configured Quartz plugin checkouts by the host lockfiles in CI; keep

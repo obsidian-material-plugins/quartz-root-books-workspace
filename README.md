@@ -51,11 +51,11 @@ export default {
 
 ## Portable book appearance
 
-Root Books Workspace implements `book-structure/v2` and `book-appearance/v2`
+This development build reads `settings-note-convention/v1` and `book-appearance/v2`
 from the
 [plugin contract catalog](https://github.com/obsidian-material-plugins/plugin-contracts)
 alongside
-[Obsidian to quartz workspace](https://github.com/obsidian-material-plugins/obsidian-to-quartz-workspace):
+[Quartz Workspace Sync](https://github.com/obsidian-material-plugins/obsidian-root-books-workspace):
 
 ```yaml
 panel: |
@@ -78,20 +78,27 @@ This keeps Obsidian and Quartz metadata identical and portable.
 
 ## Custom settings-note filenames
 
-The Obsidian coordinator writes `.obsidian-to-quartz-workspace.json` at the
-vault root. It names the authored global settings note and the pattern for
-optional local notes at any depth. A standalone vault without this record uses
-`index.md`. Quartz still needs canonical `index` routes, so the package ships a
-staging adapter at `@obsidian-material-plugins/quartz-root-books-workspace/staging`.
-Call `stageBookStructure(sourceContent, newStagingDirectory)` before Quartz
-scans Markdown, then build Quartz with `--directory` pointing at the staged
-copy. The adapter validates all destination collisions first, rewrites resolved
-links to the renamed notes, and leaves the source vault untouched. Remove the
-temporary copy after the build. A custom convention needs this pre-build step;
-the package cannot rename files after Quartz has already discovered content.
+The adapter reads only `.obsidian/plugin-settings.json` (`settings-note-convention/v1`) inside the authored content root, or an explicit safe configuration-directory path. Missing records use `index.md`; invalid current records stop staging. Old root records are inert and left untouched. Loading never writes a record.
+
+For a custom vault configuration directory, pass its content-relative record
+path as the third argument, for example
+`stageBookStructure(sourceContent, newStagingDirectory, ".vault-config/plugin-settings.json")`.
+The command-line adapter accepts the same optional third argument. The path
+must stay inside the content root after resolving links. Staging excludes the
+selected configuration directory, including its private settings, from output.
+The original notes and records remain untouched.
+Exercise Markdown under `assets/exercises/`, including `index.md` and files with
+settings-note-like names, is copied byte-for-byte without note renaming or link
+rewriting.
+
+Build wrappers can call the same entry point's
+`readSettingsNoteConvention(sourceContent, recordPath?)` first. It validates both
+filename fields and returns the selected names and source; this avoids duplicating the
+filename grammar merely to decide whether canonical staging is needed.
 
 The thesis template's build wrapper runs this adapter when the selected names
-are not `index.md`. `book-structure/v1` readers can consume the staged copy.
+are not `index.md`. The adapter creates one build snapshot; it does not watch or
+refresh authored changes in a running preview.
 
 ## Options
 
@@ -163,9 +170,17 @@ npm run verify:package
 ## Contract compatibility
 
 This package releases independently. Compatibility with other plugins follows
-its declared `book-structure/v2`, `book-appearance/v2`, and optional
+its declared `settings-note-convention/v1`, `book-appearance/v2`, and optional
 `navigation-sorting/v1` support rather than matching package versions.
 
 ## License
 
 [MIT](LICENSE)
+
+The root library collection uses its own collection sort controls. The sidebar consumes navigation-sorting/v1 when a matching provider is present and uses its standalone order otherwise. A library order and sidebar order may therefore intentionally differ. Navigation hiding does not exclude a page from publication; use Quartz publication filters for that policy.
+
+The package also installs RootBooksAggregateRefresh for watch builds. It refreshes
+unchanged pages whose root inventory or sidebar depends on changed notes, using
+the host's public dispatcher. This may render more pages during development.
+Set refreshAggregatesOnWatch: false only if you accept stale unchanged pages
+until a full build; the default keeps aggregate navigation current.

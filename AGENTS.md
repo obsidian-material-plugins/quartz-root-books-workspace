@@ -66,9 +66,12 @@ unrelated history solely to change old identity metadata.
 
 ## Root Books contracts
 
-- Implement `book-structure/v2`, `book-appearance/v2`, and the optional
+- Read current `settings-note-convention/v1`, implement `book-appearance/v2`, and the optional
   `navigation-sorting/v1` capability from
   `obsidian-material-plugins/plugin-contracts`.
+- Current panel readers accept the v2 literal scalar only. Do not restore old
+  mappings or root-record probes. Declare book-structure/v3 only after its full
+  current book-model and staging acceptance is verified.
 - Release independently from the Obsidian counterpart and sorting provider.
 - Use release tags equal to the version without a leading `v`.
 - Keep the portable appearance contract limited to `panel.icon` in

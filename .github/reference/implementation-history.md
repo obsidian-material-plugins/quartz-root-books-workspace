@@ -34,9 +34,10 @@ Host/API discoveries that remain relevant:
 - Direct local plugin installation exposed split Preact hook state in pinned Lucide wrappers. The
   plugin uses their static node data through a hook-free SVG adapter instead of changing Quartz.
 
-The first watcher diagnostic observed stale aggregates after nested add/change/delete; a clean build
-corrected them. Later host revisions refreshed some delete paths, so the stable conclusion is the
-clean-build boundary rather than a fixed stale-operation count.
+The first watcher diagnostic observed stale aggregates after nested changes.
+The 31 October 2026 remediation adds RootBooksAggregateRefresh through the public
+dispatcher API. Real add/change/delete/rename checks now require fresh output and
+compare with a clean build; the former stale-output result is historical.
 
 ## Navigation shell milestones — 2026-07-18
 
