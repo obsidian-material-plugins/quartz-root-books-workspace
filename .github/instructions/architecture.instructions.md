@@ -12,7 +12,7 @@ in task prompts; link here and update this file when the contract changes.
 
 ## Package topology
 
-The plugin has two independent rendering roles:
+The plugin has two rendering roles plus one incremental aggregate emitter:
 
 ```text
 RootIndexPanelsPage (Page Type factory)
@@ -27,7 +27,7 @@ RootIndexSidebar (public left layout component)
 factory constructs `RootIndexPanels(options)`. The advanced component also guards against non-root
 use.
 
-The manifest retains `pageType` and `component` categories but declares exactly one component:
+The manifest retains `pageType` and `component` categories and adds `emitter` for `RootBooksAggregateRefresh` but declares exactly one component:
 `RootIndexSidebar`, with `defaultPosition: "left"` and `defaultPriority: 40`. It declares exactly
 `@quartz-community/folder-page` in `quartz.dependencies`. A fresh CLI add must create one
 left-layout declaration. `RootIndexPanels` remains exported but absent from component discovery so the
@@ -44,15 +44,15 @@ and `text` remain available to independent Quartz components and emitters.
    dot-segment, slash/backslash, and other canonical-path anomalies. Reject `tags`; `index` is a
    valid first-level directory name. Content omitted by Quartz `ignorePatterns` never reaches the
    inventory.
-2. A candidate requires a listed physical descendant: `filePath` must exist and top-level
+2. A candidate requires a listed Markdown descendant: `filePath` must end in `.md` and top-level
    `unlisted !== true`. Deduplicate full physical slugs; first eligible occurrence wins.
 3. A listed physical or FolderPage-generated `<segment>/index` may prove the logical destination.
    The required FolderPage plugin emits both physical and generated `/index` routes;
    Canvas/Bases-provenance records cannot prove a destination.
 4. Emit only candidates with a destination. Use only a physical listed `<segment>/index` as the
    source of title, description, tags, and `panel` metadata.
-5. Count listed physical descendants once, excluding the book's own index. Authored nested indexes
-   count; virtual indexes do not.
+5. Count listed Markdown descendants once, excluding the book's own index. Authored nested indexes
+   count. Quartz can give Canvas and Bases pages source paths. They remain navigation leaves.
 
 Root notes, virtual-only pages, empty directories, and Canvas/Bases synthetic entries do not create
 books. Preserve an authored title exactly. Humanize only a missing title by replacing hyphens with
@@ -234,8 +234,8 @@ Normalize public options defensively because direct TypeScript calls bypass mani
 
 Book frontmatter shares `book-appearance/v2` with Obsidian to quartz workspace. The
 canonical `panel: |` scalar contains `icon: lucide:<lowercase-kebab-name>` and
-`accent: "#rrggbb"` lines. Continue reading the v1 `panel` mapping during
-migration. Do not add named registries, unprefixed built-ins, custom component
+`accent: "#rrggbb"` lines. Read only this current scalar form; old mappings are
+inert. Do not add named registries, unprefixed built-ins, custom component
 aliases, CSS variables, short hex, or alpha hex. Construct the remote SVG URL only from a validated
 Lucide name and the exact `lucide-preact` version in `package.json`; never accept an authored URL or
 arbitrary CSS value. Unknown or malformed authored icons and accents fall back once to the
@@ -260,6 +260,21 @@ controls must remain keyboard accessible at zoom and mobile widths.
 
 ## Public API, build, and distribution
 
+The staging adapter resolves `settings-note-convention/v1` from
+`.obsidian/plugin-settings.json` by default, supports an explicit third
+content-relative record-path argument, with standalone `index.md` defaults.
+Validate both fields of the current record; old root records are inert.
+Report errors before creating output. Resolve record symlinks inside
+the authored content root. Exclude the selected configuration directory from
+inventory and staging, revalidate expanded local names, and never write source
+records. Package the staging adapter's two local reader modules with it;
+consumers must not depend on sibling repositories or a shared runtime package.
+Exercise Markdown under `assets/exercises/`, including `index.md`, is project
+source. Copy it byte-for-byte without settings-note renames, link rewriting or
+participation in ordinary-note link resolution. Keep the tree in the safety
+inventory so source links are still rejected before copying.
+The staging API creates one immutable build snapshot; it installs no watcher.
+
 Public exports are:
 
 - package root: `RootIndexPanelsPage`, `RootIndexPanels`, `RootIndexSidebar`, public option aliases,
@@ -274,3 +289,16 @@ for tests.
 and `.inline.ts` files become component resource strings. Normalize source-map embedded text to LF
 for deterministic Windows/Linux output. Commit synchronized `dist/`; packed consumers must not need
 source files or an ancestor checkout.
+
+## Incremental aggregate refresh
+
+RootBooksAggregateRefresh is a public emitter in this package. Its full-build
+emit is empty; on note changes it delegates unchanged dependent pages to the
+public PageTypeDispatcher.partialEmit API with synthetic changed-page events.
+Use a separate virtual-page/trie context and exclude previously generated
+virtual tuples from the authored input. Do not monkeypatch the dispatcher,
+modify upstream Quartz source, or create a second root body/generator. All
+unchanged pages may depend on the book sidebar; this correctness-first refresh
+can render more pages in watch mode. refreshAggregatesOnWatch=false is an
+explicit opt-out, not proof of fresh aggregates. Real watch regressions must
+assert freshness after add/change/delete/rename and agree with clean builds.

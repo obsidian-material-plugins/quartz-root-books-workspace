@@ -31,12 +31,20 @@ describe.each(layouts)("book inventory and routing (%s)", (layout) => {
     expect(html).not.toContain("lonely-note")
   })
 
-  it("ignores virtual tag, folder, Canvas, and Bases entries for candidates and counts", () => {
+  it("ignores virtual entries and file-backed Canvas and Bases pages for Markdown counts", () => {
     const html = renderPanels(
       [
         physicalFile("real/index", { title: "Real book" }),
         physicalFile("real/note"),
         virtualFile("real/nested/index", { title: "Generated nested folder" }),
+        physicalFile("real/map.canvas", {}, { filePath: "real/map.canvas", canvasData: {} }),
+        physicalFile("real/table.base", {}, { filePath: "real/table.base", basesData: {} }),
+        virtualFile("canvas-only/index"),
+        physicalFile(
+          "canvas-only/map.canvas",
+          {},
+          { filePath: "canvas-only/map.canvas", canvasData: {} },
+        ),
         physicalFile("tags/topic"),
         virtualFile("tags/index", { title: "Tag Index" }),
         physicalFile("canvas-book/note"),
@@ -54,6 +62,7 @@ describe.each(layouts)("book inventory and routing (%s)", (layout) => {
     expect(html).not.toContain("Tag Index")
     expect(html).not.toContain("Generated nested folder")
     expect(html).not.toContain("Canvas")
+    expect(html).not.toContain("canvas-only")
     expect(html).not.toContain("Bases")
   })
 

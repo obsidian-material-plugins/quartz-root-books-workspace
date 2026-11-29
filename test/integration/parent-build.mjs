@@ -6,6 +6,7 @@ import os from "node:os"
 import path from "node:path"
 import { createRequire } from "node:module"
 import { fileURLToPath, pathToFileURL } from "node:url"
+import { stageHostDependencies } from "./host-dependencies.mjs"
 
 const PLUGIN_NAME = "quartz-root-books-workspace"
 const RETIRED_PLUGIN_NAME = "root-index-panels"
@@ -34,7 +35,10 @@ function isQuartzRoot(candidate) {
   if (!fs.existsSync(packagePath) || !fs.existsSync(bootstrapPath)) return false
 
   try {
-    return readJson(packagePath).name === "@jackyzha0/quartz"
+    const manifest = readJson(packagePath)
+    return (
+      manifest.name === "@jackyzha0/quartz" || manifest.bin?.quartz === "./quartz/bootstrap-cli.mjs"
+    )
   } catch {
     return false
   }
@@ -143,7 +147,7 @@ function stageHost() {
   )
 
   copyQuartzSource()
-  linkOrCopyDirectory(path.join(quartzRoot, "node_modules"), path.join(workspace, "node_modules"))
+  stageHostDependencies(quartzRoot, workspace, linkOrCopyDirectory)
 
   for (const fileName of ["package.json", "package-lock.json", "tsconfig.json", "globals.d.ts"]) {
     const source = path.join(quartzRoot, fileName)
@@ -388,10 +392,17 @@ function configuration({ locale, enableSPA }) {
   }
 }
 
-function writeConfig({ locale, enableSPA, rootSource, rootOptions, includeFolderPage = true }) {
+function writeConfig({
+  locale,
+  enableSPA,
+  rootSource,
+  rootOptions,
+  includeFolderPage = true,
+  extraPlugins = [],
+}) {
   const config = {
     configuration: configuration({ locale, enableSPA }),
-    plugins: pluginEntries(rootSource, rootOptions, includeFolderPage),
+    plugins: [...pluginEntries(rootSource, rootOptions, includeFolderPage), ...extraPlugins],
     layout: {
       groups: {},
       byPageType: {
@@ -419,12 +430,12 @@ function writeQuartzEntry(useTypeScriptOverride) {
   )
 }
 
-function runQuartz(args, label, timeout = 300_000) {
+function runQuartz(args, label, timeout = 300_000, environment = {}) {
   const executable = path.join(workspace, "quartz", "bootstrap-cli.mjs")
   const result = spawnSync(process.execPath, [executable, ...args], {
     cwd: workspace,
     encoding: "utf8",
-    env: { ...process.env, CI: "1", NO_COLOR: "1" },
+    env: { ...process.env, ...environment, CI: "1", NO_COLOR: "1" },
     maxBuffer: 16 * 1024 * 1024,
     timeout,
   })
@@ -436,6 +447,11 @@ function runQuartz(args, label, timeout = 300_000) {
         `stdout:\n${result.stdout ?? ""}\nstderr:\n${result.stderr ?? ""}`,
     )
   }
+
+  fs.writeFileSync(
+    path.join(workspace, "last-quartz-command.log"),
+    `${result.stdout ?? ""}\n${result.stderr ?? ""}`,
+  )
 
   process.stdout.write(`✓ ${label}\n`)
   return result
@@ -646,8 +662,8 @@ title: iOS
 description: Java authored description
 tags: [jvm, language, trimmed]
 modified: 2026-07-18
-panel:
-  icon: "lucide:coffee"
+panel: |
+  icon: lucide:coffee
   accent: "#0f766e"
 ---
 # Java index body
@@ -721,21 +737,23 @@ title: Dotted directory guide
 `,
   "content/custom/index.md": `---
 title: Custom Book
-panel:
-  icon: "lucide:circle-dot"
+panel: |
+  icon: lucide:circle-dot
+  accent: ""
 ---
 # Custom icon book
 `,
   "content/safe/index.md": `---
 title: Safe Direct
-panel:
+panel: |
+  icon: ""
   accent: "#112233"
 ---
 # Safe direct accent
 `,
   "content/unsafe/index.md": `---
 title: Unsafe
-panel:
+panel: |
   icon: constructor
   accent: "#fff;outline:none"
 ---
@@ -1271,7 +1289,7 @@ function assertCommonRoot(outputRoot, expectedCountText, expectedUpdated, expect
   assert.match(bodyHtml, /Root stale section one/)
   assert.match(
     bodyHtml,
-    /<article class="[^"]*\brip\b[^"]*"><div class="rip-overview">/,
+    /<article\b[^>]*\sclass="[^"]*\brip\b[^"]*"[^>]*><div class="rip-overview">/,
     "root overview must be the first direct child of the plugin body",
   )
   assert.ok(
@@ -1633,9 +1651,19 @@ function emittedJavaScript(outputRoot) {
   return contents.join("\n")
 }
 
-function buildVariant({ name, locale, enableSPA, rootOptions, typeScriptOverride, assertVariant }) {
+function buildVariant({
+  name,
+  locale,
+  enableSPA,
+  rootOptions,
+  typeScriptOverride,
+  assertVariant,
+  directory = "content",
+  extraPlugins = [],
+  environment = {},
+}) {
   const localSource = pluginRoot.replaceAll("\\", "/")
-  writeConfig({ locale, enableSPA, rootSource: localSource, rootOptions })
+  writeConfig({ locale, enableSPA, rootSource: localSource, rootOptions, extraPlugins })
   writeQuartzEntry(typeScriptOverride)
   assertRootSidebarLayoutConfig(true, `${name} pre-build config`)
 
@@ -1646,7 +1674,7 @@ function buildVariant({ name, locale, enableSPA, rootOptions, typeScriptOverride
     [
       "build",
       "--directory",
-      "content",
+      directory,
       "--output",
       path.relative(workspace, outputRoot),
       "--baseDir",
@@ -1656,6 +1684,8 @@ function buildVariant({ name, locale, enableSPA, rootOptions, typeScriptOverride
       "--verbose",
     ],
     `${name} Quartz build`,
+    300_000,
+    environment,
   )
   assertRootSidebarLayoutConfig(true, `${name} post-build config`)
   assertVariant(outputRoot)
@@ -1807,6 +1837,133 @@ function runIntegration() {
     },
   })
 
+  writeWorkspaceFile(
+    "neutral-source/.vault-config/plugin-settings.json",
+    JSON.stringify({
+      contract: "settings-note-convention/v1",
+      globalNote: "Overview.md",
+      localNotePattern: "{{folder_name}}.md",
+    }),
+  )
+  writeWorkspaceFile("neutral-source/.obsidian/private.md", "# Configuration must stay private\n")
+  writeWorkspaceFile(
+    "neutral-source/.vault-config/plugins/article-navigator/data.json",
+    JSON.stringify({ previousKey: "Earlier", nextKey: "Later" }),
+  )
+  writeWorkspaceFile(
+    "neutral-source/Overview.md",
+    "---\ntitle: Neutral Library\nexercise-preview-size-limit: 1\n---\nAuthored neutral root.\n[[research/research]]\n",
+  )
+  writeWorkspaceFile(
+    "neutral-source/research/research.md",
+    '---\ntitle: Neutral Book\npanel: |\n  icon: lucide:book-open\n  accent: "#0ea5e9"\n---\nAuthored neutral book.\n',
+  )
+  writeWorkspaceFile(
+    "neutral-source/research/Topic.md",
+    "---\nEarlier: '[[research]]'\n---\n# Neutral topic\n[[research]]\n\n```exercise\nexercise: demo\n```\n",
+  )
+  writeWorkspaceFile("neutral-source/assets/exercises/demo/sample.txt", "Oversized sample")
+  const recordPath = ".vault-config/plugin-settings.json"
+  let staging = spawnSync(
+    process.execPath,
+    [
+      path.join(pluginRoot, "scripts", "stage-book-structure.mjs"),
+      path.join(workspace, "neutral-source"),
+      path.join(workspace, "neutral-staged"),
+      recordPath,
+    ],
+    { encoding: "utf8" },
+  )
+  assert.equal(staging.status, 0, staging.stderr)
+  let neutralDirectory = "neutral-staged"
+  if (process.env.RIP_QUARTZ_STAGE_WRAPPER) {
+    staging = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        "const { stageSettingsNotes } = await import(process.argv[1]); const staged = await stageSettingsNotes(JSON.parse(process.argv[2])); console.log(JSON.stringify({ staged }));",
+        pathToFileURL(path.resolve(process.env.RIP_QUARTZ_STAGE_WRAPPER)).href,
+        JSON.stringify({
+          contentDir: path.join(workspace, "neutral-source"),
+          stagingRoot: path.join(workspace, "wrapper-staging"),
+          stageScript: path.join(pluginRoot, "scripts", "stage-book-structure.mjs"),
+          recordPath,
+        }),
+      ],
+      { encoding: "utf8" },
+    )
+    assert.equal(staging.status, 0, staging.stderr)
+    const stagedPath = JSON.parse(staging.stdout).staged
+    assertInside(workspace, stagedPath, "wrapper staging output")
+    neutralDirectory = path.relative(workspace, stagedPath)
+    process.stdout.write("✓ configured host settings-note wrapper staged neutral names\n")
+  }
+  assert.equal(fs.existsSync(path.join(workspace, neutralDirectory, ".obsidian")), false)
+  assert.equal(fs.existsSync(path.join(workspace, neutralDirectory, ".vault-config")), false)
+  assert.equal(fs.existsSync(path.join(workspace, "neutral-source", "Overview.md")), true)
+  const extraPlugins = []
+  for (const [variable, packageName, options] of [
+    [
+      "RIP_SORTING_PLUGIN_ROOT",
+      "@obsidian-material-plugins/quartz-custom-file-explorer-sorting",
+      { articleNavigation: true },
+    ],
+    ["RIP_EXERCISER_PLUGIN_ROOT", "@obsidian-material-plugins/quartz-exerciser-plugin", {}],
+  ]) {
+    if (!process.env[variable]) continue
+    const source = path.resolve(process.env[variable])
+    assert.equal(readJson(path.join(source, "package.json")).name, packageName)
+    const pluginName = path.basename(source)
+    runQuartz(
+      ["plugin", "remove", pluginName, "--concurrency", "1"],
+      `remove previous ${pluginName} installation`,
+    )
+    runQuartz(
+      ["plugin", "add", source, "--concurrency", "1"],
+      `install ${packageName} from local build`,
+    )
+    const installed = readJson(path.join(workspace, "quartz.lock.json")).plugins[pluginName]
+    assert.equal(installed?.commit, "local", `${pluginName} CLI add must install the local build`)
+    assert.equal(fs.realpathSync(installed.resolved), fs.realpathSync(source))
+    extraPlugins.push({ source: source.replaceAll("\\", "/"), enabled: true, order: 50, options })
+  }
+  buildVariant({
+    name: "neutral-settings-staged",
+    directory: neutralDirectory,
+    extraPlugins,
+    environment: {
+      QUARTZ_SOURCE_CONTENT_DIRECTORY: path.join(workspace, "neutral-source"),
+      QUARTZ_SETTINGS_NOTE_RECORD_PATH: recordPath,
+    },
+    locale: "en-US",
+    enableSPA: true,
+    typeScriptOverride: false,
+    rootOptions: { layout: "cards", sort: "alphabetical" },
+    assertVariant(outputRoot) {
+      const html = fs.readFileSync(path.join(outputRoot, "index.html"), "utf8")
+      assert.match(html, /Authored neutral root/)
+      assert.match(html, /Neutral Book/)
+      assert.match(html, /href="\.\/research\/"/)
+      assert.ok(fs.existsSync(path.join(outputRoot, "research", "index.html")))
+      assert.equal(fs.existsSync(path.join(outputRoot, ".obsidian")), false)
+      assert.equal(fs.existsSync(path.join(outputRoot, ".vault-config")), false)
+      if (process.env.RIP_SORTING_PLUGIN_ROOT) {
+        const navigation = readJson(
+          path.join(outputRoot, "static", "custom-file-explorer-sorting.json"),
+        ).articleNavigation
+        assert.equal(navigation.previousProperty, "Earlier")
+        assert.equal(navigation.nextProperty, "Later")
+        assert.equal(navigation.pages["research/topic"].previous.slug, "research/index")
+      }
+      if (process.env.RIP_EXERCISER_PLUGIN_ROOT) {
+        const topic = fs.readFileSync(path.join(outputRoot, "research", "topic.html"), "utf8")
+        assert.match(topic, /exercise-viewer/)
+        assert.match(topic, /This file exceeds the configured preview limit/)
+        assert.ok(fs.existsSync(path.join(outputRoot, "exercises", "demo.zip")))
+      }
+    },
+  })
   process.stdout.write("✓ parent Quartz integration assertions passed\n")
 }
 

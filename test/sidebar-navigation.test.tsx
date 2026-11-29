@@ -209,8 +209,22 @@ describe("sidebar navigation model", () => {
   it("groups typed virtual leaves without turning their folder into an Overview destination", () => {
     const model = buildSidebarNavigationModel([
       physicalFile("book/index", { title: "Book" }),
-      virtualFile("book/visual/history.canvas", { title: "History" }, { canvasData: {} }),
-      virtualFile("book/visual/catalog.base", { title: "Catalog" }, { basesData: {} }),
+      physicalFile(
+        "book/visual/history.canvas",
+        { title: "History" },
+        {
+          filePath: "book/visual/history.canvas",
+          canvasData: {},
+        },
+      ),
+      physicalFile(
+        "book/visual/catalog.base",
+        { title: "Catalog" },
+        {
+          filePath: "book/visual/catalog.base",
+          basesData: {},
+        },
+      ),
     ])
 
     const visual = model.books[0]?.children[0]

@@ -1,7 +1,7 @@
 import type { QuartzPluginData } from "@quartz-community/types"
 
 import { panelValues } from "./panel"
-import { parseCanonicalSlug } from "./slug"
+import { isMarkdownSourcePath, parseCanonicalSlug } from "./slug"
 
 type PluginFile = QuartzPluginData & Record<string, unknown>
 
@@ -45,11 +45,6 @@ function ownValue(record: Record<string, unknown>, key: string): unknown {
   } catch {
     return undefined
   }
-}
-
-function isPhysical(file: PluginFile): boolean {
-  const filePath = ownValue(file, "filePath")
-  return typeof filePath === "string" && filePath.length > 0
 }
 
 function hasOwnDataProperty(value: unknown, key: string): boolean {
@@ -163,13 +158,14 @@ export function collectBooks(allFiles: PluginFile[], options: BookInventoryOptio
     const segment = parts[0]
     if (!segment || segment === "tags") continue
 
-    const physical = isPhysical(file)
+    const filePath = ownValue(file, "filePath")
+    const physical = isMarkdownSourcePath(filePath)
     const listed = ownValue(file, "unlisted") !== true
     const isBookIndex = parts.length === 2 && parts[1] === "index"
-    const syntheticIndex =
-      !physical && (hasOwnDataProperty(file, "canvasData") || hasOwnDataProperty(file, "basesData"))
+    const generatedIndex =
+      !filePath && !hasOwnDataProperty(file, "canvasData") && !hasOwnDataProperty(file, "basesData")
 
-    if (isBookIndex && listed && !syntheticIndex) {
+    if (isBookIndex && listed && (physical || generatedIndex)) {
       // A listed physical index is explicit. A listed virtual index is the generated route.
       destinations.add(segment)
     }

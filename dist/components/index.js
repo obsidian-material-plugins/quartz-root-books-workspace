@@ -2299,20 +2299,13 @@ function panelValues(value) {
     const quoted = /^(["'])(#[0-9a-fA-F]{6})\1$/.exec(accent);
     return { icon: parsed.icon, accent: quoted ? quoted[2] : accent };
   }
-  try {
-    if (typeof value !== "object" || value === null || Array.isArray(value)) return void 0;
-    const icon = Object.getOwnPropertyDescriptor(value, "icon");
-    const accent = Object.getOwnPropertyDescriptor(value, "accent");
-    return {
-      icon: icon && "value" in icon ? icon.value : void 0,
-      accent: accent && "value" in accent ? accent.value : void 0
-    };
-  } catch {
-    return void 0;
-  }
+  return void 0;
 }
 
 // src/slug.ts
+function isMarkdownSourcePath(value) {
+  return typeof value === "string" && /\.md$/i.test(value);
+}
 function parseCanonicalSlug(value) {
   if (typeof value !== "string" || !isFullSlug(value) || value.includes("\\")) return void 0;
   const parts = value.split("/");
@@ -2338,10 +2331,6 @@ function ownValue(record, key) {
   } catch {
     return void 0;
   }
-}
-function isPhysical(file) {
-  const filePath = ownValue(file, "filePath");
-  return typeof filePath === "string" && filePath.length > 0;
 }
 function hasOwnDataProperty(value, key) {
   try {
@@ -2439,11 +2428,12 @@ function collectBooks(allFiles, options) {
     if (parts.length < 2) continue;
     const segment = parts[0];
     if (!segment || segment === "tags") continue;
-    const physical = isPhysical(file);
+    const filePath = ownValue(file, "filePath");
+    const physical = isMarkdownSourcePath(filePath);
     const listed = ownValue(file, "unlisted") !== true;
     const isBookIndex = parts.length === 2 && parts[1] === "index";
-    const syntheticIndex = !physical && (hasOwnDataProperty(file, "canvasData") || hasOwnDataProperty(file, "basesData"));
-    if (isBookIndex && listed && !syntheticIndex) {
+    const generatedIndex = !filePath && !hasOwnDataProperty(file, "canvasData") && !hasOwnDataProperty(file, "basesData");
+    if (isBookIndex && listed && (physical || generatedIndex)) {
       destinations.add(segment);
     }
     if (!physical || !listed || physicalSlugs.has(slug2)) continue;
@@ -3384,18 +3374,17 @@ function parseSlug(file) {
   return parseCanonicalSlug(ownDataValue5(file, "slug"));
 }
 function isListedPhysical(file) {
-  return isPhysical2(file) && ownDataValue5(file, "unlisted") !== true;
+  return isPhysical(file) && ownDataValue5(file, "unlisted") !== true;
 }
-function isPhysical2(file) {
-  const filePath = ownDataValue5(file, "filePath");
-  return typeof filePath === "string" && filePath.length > 0;
+function isPhysical(file) {
+  return isMarkdownSourcePath(ownDataValue5(file, "filePath"));
 }
-function isSyntheticVirtualIndex(file) {
-  return !isPhysical2(file) && (hasOwnDataProperty2(file, "canvasData") || hasOwnDataProperty2(file, "basesData"));
+function isNonMarkdownPageIndex(file) {
+  return !isPhysical(file) && (Boolean(ownDataValue5(file, "filePath")) || hasOwnDataProperty2(file, "canvasData") || hasOwnDataProperty2(file, "basesData"));
 }
 function navigationDocumentKind(file, parsed) {
   if (ownDataValue5(file, "unlisted") === true) return void 0;
-  if (isPhysical2(file)) return "note";
+  if (isPhysical(file)) return "note";
   const hasCanvasData = hasOwnDataProperty2(file, "canvasData");
   const hasBasesData = hasOwnDataProperty2(file, "basesData");
   if (hasCanvasData === hasBasesData) return void 0;
@@ -3434,6 +3423,7 @@ function inventoryFile(file) {
   if (!parsed) return void 0;
   const filePath = ownDataValue5(file, "filePath");
   const frontmatter = ownDataValue5(file, "frontmatter");
+  const panel = ownDataValue5(frontmatter, "panel");
   const dates = safeDateRecord(ownDataValue5(file, "dates"));
   const topLevelDates = safeDateRecord(file);
   const frontmatterDates = safeDateRecord(frontmatter);
@@ -3447,7 +3437,7 @@ function inventoryFile(file) {
     ...topLevelDates,
     frontmatter: {
       title: ownDataValue5(frontmatter, "title"),
-      panel: panelValues(ownDataValue5(frontmatter, "panel")),
+      panel: typeof panel === "string" ? panel : void 0,
       ...frontmatterDates
     }
   };
@@ -3549,7 +3539,7 @@ function buildSidebarNavigationModel(allFiles, options = void 0) {
   const folderDestinations = /* @__PURE__ */ new Map();
   for (const file of validFiles) {
     const parsed = parseSlug(file);
-    if (!parsed || parsed.parts.length < 3 || parsed.parts.at(-1) !== "index" || ownDataValue5(file, "unlisted") === true || isSyntheticVirtualIndex(file) || !bookTrees.has(parsed.parts[0]) || folderDestinations.has(parsed.slug)) {
+    if (!parsed || parsed.parts.length < 3 || parsed.parts.at(-1) !== "index" || ownDataValue5(file, "unlisted") === true || isNonMarkdownPageIndex(file) || !bookTrees.has(parsed.parts[0]) || folderDestinations.has(parsed.slug)) {
       continue;
     }
     folderDestinations.set(parsed.slug, file);
@@ -3562,7 +3552,7 @@ function buildSidebarNavigationModel(allFiles, options = void 0) {
   }
   for (const file of validFiles) {
     const parsed = parseSlug(file);
-    if (!parsed || isPhysical2(file)) continue;
+    if (!parsed || isPhysical(file)) continue;
     const kind = navigationDocumentKind(file, parsed);
     if (kind && kind !== "note") navigationFiles.push({ file, parsed, kind });
   }

@@ -1,0 +1,391 @@
+{
+  "contract": "settings-note-convention/v1",
+  "cases": [
+    {
+      "id": "default",
+      "valid": true,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "index.md",
+        "localNotePattern": "index.md"
+      }
+    },
+    {
+      "id": "custom-and-token",
+      "valid": true,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "overview.md",
+        "localNotePattern": "{{folder_name}}.md"
+      }
+    },
+    {
+      "id": "unicode",
+      "valid": true,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "Yhteenveto ä.md",
+        "localNotePattern": "Notes-{{folder_name}}.md"
+      }
+    },
+    {
+      "id": "global-token",
+      "valid": false,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "{{folder_name}}.md",
+        "localNotePattern": "index.md"
+      }
+    },
+    {
+      "id": "repeated-token",
+      "valid": false,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "index.md",
+        "localNotePattern": "{{folder_name}}-{{folder_name}}.md"
+      }
+    },
+    {
+      "id": "unknown-token",
+      "valid": false,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "index.md",
+        "localNotePattern": "{{vault_name}}.md"
+      }
+    },
+    {
+      "id": "nested-path",
+      "valid": false,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "notes/index.md",
+        "localNotePattern": "index.md"
+      }
+    },
+    {
+      "id": "backslash",
+      "valid": false,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "index.md",
+        "localNotePattern": "notes\\index.md"
+      }
+    },
+    {
+      "id": "traversal",
+      "valid": false,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "../index.md",
+        "localNotePattern": "index.md"
+      }
+    },
+    {
+      "id": "dot-basename",
+      "valid": false,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "..md",
+        "localNotePattern": "index.md"
+      }
+    },
+    {
+      "id": "reserved-device",
+      "valid": false,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "CON.md",
+        "localNotePattern": "index.md"
+      }
+    },
+    {
+      "id": "reserved-device-with-suffix",
+      "valid": false,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "index.md",
+        "localNotePattern": "lPt9.notes.md"
+      }
+    },
+    {
+      "id": "trailing-stem-space",
+      "valid": false,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "overview .md",
+        "localNotePattern": "index.md"
+      }
+    },
+    {
+      "id": "trailing-stem-dot",
+      "valid": false,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "overview..md",
+        "localNotePattern": "index.md"
+      }
+    },
+    {
+      "id": "control",
+      "valid": false,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "over\nview.md",
+        "localNotePattern": "index.md"
+      }
+    },
+    {
+      "id": "trailing-newline",
+      "valid": false,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "overview.md\n",
+        "localNotePattern": "index.md"
+      }
+    },
+    {
+      "id": "non-string",
+      "valid": false,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": 1,
+        "localNotePattern": "index.md"
+      }
+    },
+    {
+      "id": "absolute-drive",
+      "valid": false,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "C:\\overview.md",
+        "localNotePattern": "index.md"
+      }
+    },
+    {
+      "id": "non-markdown",
+      "valid": false,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "overview.txt",
+        "localNotePattern": "index.md"
+      }
+    },
+    {
+      "id": "unsupported-version",
+      "valid": false,
+      "input": {
+        "contract": "settings-note-convention/v2",
+        "globalNote": "index.md",
+        "localNotePattern": "index.md"
+      }
+    },
+    {
+      "id": "missing-field",
+      "valid": false,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "index.md"
+      }
+    },
+    {
+      "id": "non-object",
+      "valid": false,
+      "input": []
+    },
+    {
+      "id": "unknown-field",
+      "valid": false,
+      "input": {
+        "contract": "settings-note-convention/v1",
+        "globalNote": "index.md",
+        "localNotePattern": "index.md",
+        "script": "do not execute"
+      }
+    }
+  ],
+  "resolutionCases": [
+    {
+      "id": "standalone",
+      "records": {},
+      "expected": {
+        "status": "resolved",
+        "source": "fallback",
+        "globalNote": "index.md",
+        "localNotePattern": "index.md"
+      }
+    },
+    {
+      "id": "current-only",
+      "records": {
+        "new": {
+          "contract": "settings-note-convention/v1",
+          "globalNote": "overview.md",
+          "localNotePattern": "{{folder_name}}.md"
+        }
+      },
+      "expected": {
+        "status": "resolved",
+        "source": "new",
+        "globalNote": "overview.md",
+        "localNotePattern": "{{folder_name}}.md"
+      }
+    },
+    {
+      "id": "invalid-current",
+      "records": {
+        "new": {}
+      },
+      "expected": {
+        "status": "error",
+        "sources": ["new"]
+      }
+    },
+    {
+      "id": "null-is-present-invalid",
+      "records": {
+        "new": null
+      },
+      "expected": {
+        "status": "error",
+        "sources": ["new"]
+      }
+    },
+    {
+      "id": "unsupported-current",
+      "records": {
+        "new": {
+          "contract": "settings-note-convention/v99",
+          "globalNote": "overview.md",
+          "localNotePattern": "{{folder_name}}.md"
+        }
+      },
+      "expected": {
+        "status": "error",
+        "sources": ["new"]
+      }
+    },
+    {
+      "id": "invalid-local-for-root-only-reader",
+      "records": {
+        "new": {
+          "contract": "settings-note-convention/v1",
+          "globalNote": "overview.md",
+          "localNotePattern": "../index.md"
+        }
+      },
+      "expected": {
+        "status": "error",
+        "sources": ["new"]
+      }
+    },
+    {
+      "id": "unreadable-current",
+      "records": {},
+      "readErrors": ["new"],
+      "expected": {
+        "status": "error",
+        "sources": ["new"]
+      }
+    }
+  ],
+  "pathCases": [
+    {
+      "id": "nested-token",
+      "pattern": "{{folder_name}}.md",
+      "folder": "Courses/Week 1",
+      "expected": "Courses/Week 1/Week 1.md"
+    },
+    {
+      "id": "fixed-local",
+      "pattern": "index.md",
+      "folder": "Courses/Week 1",
+      "expected": "Courses/Week 1/index.md"
+    },
+    {
+      "id": "unicode-token",
+      "pattern": "Notes-{{folder_name}}.md",
+      "folder": "Courses/Ääkköset",
+      "expected": "Courses/Ääkköset/Notes-Ääkköset.md"
+    },
+    {
+      "id": "unsafe-expanded-device",
+      "pattern": "{{folder_name}}.md",
+      "folder": "Courses/CON",
+      "expected": null
+    },
+    {
+      "id": "unsafe-expanded-trailing-dot",
+      "pattern": "{{folder_name}}.md",
+      "folder": "Courses/Week 1.",
+      "expected": null
+    }
+  ],
+  "writerCases": [
+    {
+      "id": "standalone-defaults-no-record",
+      "valid": true,
+      "records": {},
+      "next": {
+        "globalNote": "index.md",
+        "localNotePattern": "index.md"
+      },
+      "expectedTargets": []
+    },
+    {
+      "id": "custom-neutral-only",
+      "valid": true,
+      "records": {},
+      "next": {
+        "globalNote": "overview.md",
+        "localNotePattern": "{{folder_name}}.md"
+      },
+      "expectedTargets": ["new"]
+    },
+    {
+      "id": "existing-neutral-update",
+      "valid": true,
+      "records": {
+        "new": {
+          "contract": "settings-note-convention/v1",
+          "globalNote": "overview.md",
+          "localNotePattern": "{{folder_name}}.md"
+        }
+      },
+      "next": {
+        "globalNote": "Home.md",
+        "localNotePattern": "index.md"
+      },
+      "expectedTargets": ["new"]
+    },
+    {
+      "id": "return-to-defaults",
+      "valid": true,
+      "records": {
+        "new": {
+          "contract": "settings-note-convention/v1",
+          "globalNote": "overview.md",
+          "localNotePattern": "{{folder_name}}.md"
+        }
+      },
+      "next": {
+        "globalNote": "index.md",
+        "localNotePattern": "index.md"
+      },
+      "expectedTargets": ["new"]
+    },
+    {
+      "id": "malformed-current-aborts",
+      "valid": false,
+      "records": {
+        "new": {}
+      },
+      "next": {
+        "globalNote": "overview.md",
+        "localNotePattern": "index.md"
+      },
+      "expectedTargets": []
+    }
+  ]
+}

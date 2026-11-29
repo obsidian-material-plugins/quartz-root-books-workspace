@@ -6,6 +6,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
+import { stageHostDependencies } from "./host-dependencies.mjs"
 
 const WORKSPACE_PREFIX = "quartz-root-books-workspace-watch-"
 const MARKER_NAME = ".rip-watch-workspace"
@@ -49,7 +50,10 @@ function isQuartzRoot(candidate) {
   if (!fs.existsSync(packagePath) || !fs.existsSync(bootstrapPath)) return false
 
   try {
-    return readJson(packagePath).name === "@jackyzha0/quartz"
+    const manifest = readJson(packagePath)
+    return (
+      manifest.name === "@jackyzha0/quartz" || manifest.bin?.quartz === "./quartz/bootstrap-cli.mjs"
+    )
   } catch {
     return false
   }
@@ -138,7 +142,7 @@ function stageHost() {
   )
 
   copyQuartzSource()
-  linkDirectory(path.join(quartzRoot, "node_modules"), path.join(workspace, "node_modules"))
+  stageHostDependencies(quartzRoot, workspace, linkDirectory)
 
   for (const fileName of ["package.json", "package-lock.json", "tsconfig.json", "globals.d.ts"]) {
     const source = path.join(quartzRoot, fileName)
@@ -211,8 +215,7 @@ const theme = {
 
 function communityPlugin(name, extra = {}) {
   return {
-    source:
-      name === "folder-page" ? "@quartz-community/folder-page" : `github:quartz-community/${name}`,
+    source: `@quartz-community/${name}`,
     enabled: true,
     ...extra,
   }
@@ -350,6 +353,19 @@ function rootHtml() {
   return fs.readFileSync(path.join(workspace, "public", "watch", "index.html"), "utf8")
 }
 
+function outputFiles(relative = "") {
+  const directory = path.join(workspace, "public", "watch", relative)
+  return fs
+    .readdirSync(directory, { withFileTypes: true })
+    .flatMap((entry) => {
+      const file = path.posix.join(relative, entry.name)
+      if (entry.isDirectory()) return outputFiles(file)
+      assert.ok(entry.isFile(), `unexpected output link or non-file: ${file}`)
+      return [file]
+    })
+    .sort()
+}
+
 function javaPanel(html) {
   const panel = html.match(
     /<a(?=[^>]*class="rip-card-link")(?=[^>]*href="\.\/java\/")[^>]*>[\s\S]*?<\/a>/,
@@ -482,7 +498,7 @@ function classify(actual, stale, fresh) {
     actual === stale || actual === fresh,
     `watch output was neither the prior aggregate (${JSON.stringify(stale)}) nor the correct aggregate (${JSON.stringify(fresh)}): ${JSON.stringify(actual)}`,
   )
-  return actual === stale ? "STALE (known limitation reproduced)" : "FRESH (host behavior improved)"
+  return actual === stale ? "STALE (regression)" : "FRESH"
 }
 
 async function runDiagnostic() {
@@ -516,6 +532,7 @@ async function runDiagnostic() {
   )
   html = rootHtml()
   const addCount = panelCount(html)
+  assert.equal(addCount, 2, "nested add must refresh the root aggregate")
   process.stdout.write(`• nested add: root count=${addCount} — ${classify(addCount, 1, 2)}\n`)
 
   previousRebuilds = countRebuilds()
@@ -531,6 +548,11 @@ async function runDiagnostic() {
   )
   html = rootHtml()
   const changedDescription = panelDescription(html)
+  assert.equal(
+    changedDescription,
+    "NEW WATCH DESCRIPTION",
+    "nested index change must refresh root metadata",
+  )
   process.stdout.write(
     `• nested change: root description=${JSON.stringify(changedDescription)} — ${classify(changedDescription, "OLD WATCH DESCRIPTION", "NEW WATCH DESCRIPTION")}\n`,
   )
@@ -555,11 +577,40 @@ async function runDiagnostic() {
   await waitForRebuild(previousRebuilds, "watcher did not process the nested delete")
   html = rootHtml()
   const deleteCount = panelCount(html)
+  assert.equal(deleteCount, 1, "nested delete must refresh root aggregate")
   process.stdout.write(
     `• nested delete: root count=${deleteCount} — ${classify(deleteCount, 2, 1)}\n`,
   )
 
+  previousRebuilds = countRebuilds()
+  fs.renameSync(
+    path.join(workspace, "content", "java", "one.md"),
+    path.join(workspace, "content", "java", "renamed.md"),
+  )
+  await waitForRebuild(previousRebuilds, "watcher did not process the nested rename")
+  // A native rename can arrive as two separately completed unlink/add rebuilds.
+  // Wait for the new page and dependent output, rather than asserting the
+  // intermediate state after only the unlink rebuild.
+  await waitUntil(
+    () =>
+      fs.existsSync(path.join(workspace, "public", "watch", "java", "renamed.html")) &&
+      panelCount(rootHtml()) === 1 &&
+      /href="[^"]*renamed/.test(
+        fs.readFileSync(path.join(workspace, "public", "watch", "java", "index.html"), "utf8"),
+      ),
+    "nested rename did not refresh the new page and dependent root output",
+  )
+  html = rootHtml()
+  assert.equal(panelCount(html), 1, "nested rename must retain the correct root count")
+  assert.match(
+    fs.readFileSync(path.join(workspace, "public", "watch", "java", "index.html"), "utf8"),
+    /href="[^"]*renamed/,
+    "unchanged book navigation must point at the renamed note",
+  )
+  process.stdout.write("✓ nested rename refreshed root aggregates and unchanged book navigation\n")
+
   await stopWatcher()
+  const watchFiles = outputFiles()
   runFullBuild()
   html = rootHtml()
   assert.equal(panelCount(html), 1, "clean/full build must refresh the Java count to one")
@@ -570,20 +621,15 @@ async function runDiagnostic() {
   )
   process.stdout.write("✓ clean/full build refreshed count=1 and the changed description\n")
 
-  const staleObservations = [
-    addCount === 1,
-    changedDescription === "OLD WATCH DESCRIPTION",
-    deleteCount === 2,
-  ].filter(Boolean).length
-  if (staleObservations > 0) {
-    process.stdout.write(
-      `EXPECTED LIMITATION: reproduced ${staleObservations}/3 stale root aggregate observations; the diagnostic exits successfully because clean/full-build correctness passed.\n`,
-    )
-  } else {
-    process.stdout.write(
-      "INFO: watch invalidation was fresh for all observations; the host may now invalidate aggregate dependencies.\n",
-    )
-  }
+  const cleanFiles = outputFiles()
+  process.stdout.write(
+    `• output inventory: ${JSON.stringify({
+      extraInWatch: watchFiles.filter((file) => !cleanFiles.includes(file)),
+      missingInWatch: cleanFiles.filter((file) => !watchFiles.includes(file)),
+    })}\n`,
+  )
+  assert.deepEqual(watchFiles, cleanFiles, "watch output inventory must match a clean build")
+  process.stdout.write("✓ incremental aggregates and file inventory match clean/full output\n")
 }
 
 function validateWorkspaceForCleanup() {

@@ -215,9 +215,18 @@ When the change touches host integration or content semantics, audit the persist
 against its reference. Expected counts come from a clean render and physical/listed model, not raw
 file counts or optimistic Canvas/Bases assumptions.
 
-Rerun the add/change/delete watch diagnostic. Record stale watch behavior honestly, then stop the
-watcher and prove a clean/full build corrects root panels, latest dates, overview, and sidebar
-inventory. The known watch limitation is pre-approved; full-build defects are not.
+Rerun the add/change/delete/rename watch integration. Require the aggregate refresh emitter to
+keep root panels and unchanged navigation fresh, then compare with a clean/full build. Native
+renames may arrive as separate unlink/add rebuilds; wait for the completed new-page output.
+Stale aggregates and retired output files are regressions, not an accepted passing
+result. Compare the complete emitted-file inventory with the clean build; counts
+and fresh navigation alone do not prove deletion/rename cleanup. Record framework
+failures separately and do not make this plugin delete ordinary host pages.
+For custom-name staging, include exercise Markdown named like a settings note
+beside project `index.md`, links to renamed vault notes and ambiguous basenames.
+Assert unchanged staged/viewer/ZIP/download bytes and ordinary note mapping.
+Distinguish a staged clean build from an actual authored-source live preview;
+a snapshot adapter alone does not refresh a running watcher.
 
 ## Command gate
 

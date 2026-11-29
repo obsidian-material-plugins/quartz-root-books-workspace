@@ -15,6 +15,12 @@
 - Create marked workspaces beneath the system temporary directory, validate every cleanup target, and remove workspaces by default.
 - `RIP_KEEP_INTEGRATION=1` may preserve a workspace for explicit manual inspection; print every preserved path.
 - Locate a real Quartz checkout from the containing tree or validated `RIP_QUARTZ_ROOT`; fail clearly when none exists.
+- Accept a renamed host package when its Quartz bootstrap file and CLI bin mapping identify the checkout; template forks need not retain upstream's npm package name.
+- Stage nearest host dependencies plus monorepo-hoisted packages into a fresh temporary dependency tree. Never add entries through a junction to the source host's node_modules.
+- Use the host's installed `@quartz-community/*` packages in both full-build and
+  watch fixtures; do not replace those npm sources with missing Git checkouts
+  that trigger an implicit clone during configuration loading.
+- `RIP_QUARTZ_STAGE_WRAPPER` may select an explicit host wrapper module for the neutral-record build case; keep normal tests independent of a particular consumer repository.
 
 ## Work Guidance
 
@@ -25,12 +31,19 @@
   sidebar, latest preview, and complete library simultaneously.
 - Keep the book selector directly visible in SSR and verify that the scoped Explorer—not an outer
   mobile shell—owns the independent native disclosure.
-- Keep known watch invalidation evidence separate from deployment gates: full builds are authoritative.
+- Require the aggregate refresh emitter to keep incremental output consistent with the clean-build baseline.
+
+Optional `RIP_SORTING_PLUGIN_ROOT` and `RIP_EXERCISER_PLUGIN_ROOT` point to separately
+built local implementations for the neutral-name staging case. Validate package
+identities and install through the public CLI; do not require sibling checkouts
+for the normal integration gate. `RIP_QUARTZ_STAGE_WRAPPER` selects a real host's
+staging module. The combined fixture uses a custom configuration directory and
+authored Article Navigator keys without exposing either configuration tree.
 
 ## Verification
 
 - Run `node test/integration/parent-build.mjs` after changing its fixtures or assertions.
-- Run `node test/integration/watch-build.mjs` when changing watch fixtures or the documented aggregate-invalidation boundary; stale root output is the expected current result and a clean full-build correction is required.
+- Run `node test/integration/watch-build.mjs` when changing watch fixtures or the documented aggregate-invalidation boundary; root aggregates and renamed navigation must be fresh; a clean full-build comparison is required.
 - Run Prettier, ESLint, syntax checking, and `git diff --check` for integration runner edits.
 
 ## Child DOX Index

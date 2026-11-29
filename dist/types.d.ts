@@ -23,6 +23,8 @@ interface RootIndexPanelsOptions {
     defaultAccent?: string;
     /** Replace only the stock Explorer beside RootIndexSidebar. Default: `true`. */
     replaceExplorer?: boolean;
+    /** Refresh unchanged book-dependent pages during Quartz incremental builds. Default: true. */
+    refreshAggregatesOnWatch?: boolean;
 }
 type RootIndexPanelsPageOptions = RootIndexPanelsOptions;
 type RootIndexSidebarOptions = RootIndexPanelsOptions;

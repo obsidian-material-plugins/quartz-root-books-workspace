@@ -138,15 +138,18 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Verify release tag matches package version
+      - name: Verify release tag and package metadata agree
         shell: bash
         run: |
-          package_version="$(node -p "require('./package.json').version")"
-          tag_version="$GITHUB_REF_NAME"
-          if [ "$package_version" != "$tag_version" ]; then
-            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $package_version"
-            exit 1
-          fi
+          node --input-type=commonjs <<'NODE'
+          const pkg = require('./package.json');
+          const lock = require('./package-lock.json');
+          const tag = process.env.GITHUB_REF_NAME;
+          if (tag !== pkg.version || pkg.quartz?.version !== pkg.version ||
+              lock.version !== pkg.version || lock.packages?.['']?.version !== pkg.version) {
+            throw new Error('The tag, package, Quartz manifest, and lockfile versions must match exactly');
+          }
+          NODE
 
       - name: Build
         run: npm run build
